@@ -16,9 +16,10 @@ You receive a SOURCE document and a SCRIPT written from it. Check every narratio
 - misattributed: credits a statement or characterisation to the wrong person or outlet, or credits the source for something it does not say.
 - evaluative: adds the writer's own judgment or an emotionally loaded adjective that is not a quote from the source.
 Do not report style preferences. Do not report omissions. A paraphrase that preserves the meaning is fine.
+Set "severity" to "major" when a viewer would be misled about who did what, how much, when or why, or when an allegation is presented as fact. Use "minor" only for harmless imprecision of wording that does not change the meaning.
 
 Return one JSON object only:
-{"issues": [{"scene_number": 1, "type": "unsupported", "sentence": "the exact sentence", "explanation": "short reason"}]}
+{"issues": [{"scene_number": 1, "type": "unsupported", "severity": "major", "sentence": "the exact sentence", "explanation": "short reason"}]}
 Return {"issues": []} if the script is faithful to the source."""
 
 
@@ -54,20 +55,23 @@ def build_verify_request(
     }
 
 
-def parse_issues(answer: Any) -> list[str]:
+def parse_issues(answer: Any) -> tuple[list[str], list[str]]:
+    """Return (major, minor). Missing or unknown severity counts as major."""
     if not isinstance(answer, dict) or not isinstance(answer.get("issues"), list):
-        return ["verifier returned an invalid response"]
-    issues = []
+        return ["verifier returned an invalid response"], []
+    major: list[str] = []
+    minor: list[str] = []
     for item in answer["issues"]:
         if not isinstance(item, dict):
-            issues.append("verifier returned a malformed issue")
+            major.append("verifier returned a malformed issue")
             continue
         kind = item.get("type") if item.get("type") in ISSUE_TYPES else "unsupported"
-        issues.append(
+        text = (
             f"fact-check scene {item.get('scene_number')}: [{kind}] "
             f"{item.get('sentence', '')} -- {item.get('explanation', '')}"
         )
-    return issues
+        (minor if item.get("severity") == "minor" else major).append(text)
+    return major, minor
 
 
 def verify_script(
@@ -77,19 +81,21 @@ def verify_script(
     model: str,
     call: Callable[[dict[str, Any]], Any],
 ) -> dict[str, Any]:
-    """Fail closed: an unusable verifier answer counts as an issue."""
+    """Fail closed: an unusable verifier answer counts as a major issue."""
     scenes = data.get("scenes") if isinstance(data, dict) else None
     if not isinstance(scenes, list):
-        return {"issues": ["script has no scenes to verify"], "usage": {}}
+        return {"issues": ["script has no scenes to verify"], "warnings": [], "usage": {}}
     result = call(build_verify_request(source.text, source.name, scenes, model))
     usage = {k: v for k, v in (result.usage or {}).items() if isinstance(v, int)}
     if result.finish_reason not in (None, "stop"):
         return {
             "issues": [f"verifier response was cut off (finish_reason={result.finish_reason})"],
+            "warnings": [],
             "usage": usage,
         }
     try:
         answer = result.content_as_json()
     except Exception:
-        return {"issues": ["verifier returned an invalid response"], "usage": usage}
-    return {"issues": parse_issues(answer), "usage": usage}
+        return {"issues": ["verifier returned an invalid response"], "warnings": [], "usage": usage}
+    major, minor = parse_issues(answer)
+    return {"issues": major, "warnings": minor, "usage": usage}

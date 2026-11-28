@@ -215,7 +215,7 @@ ABSENCE_CHECKS = (
     (_ABSENCE_PREFIX + r"confirm", r"confirm"),
     (_ABSENCE_PREFIX + r"den(?:y|ied)", r"den(?:y|ied|ial|ies)"),
     (_ABSENCE_PREFIX + r"comment", r"comment"),
-    (_ABSENCE_PREFIX + r"respon", r"respon"),
+    (_ABSENCE_PREFIX + r"respon(?:d|se)", r"respon(?:d|se)"),
     (_ABSENCE_PREFIX + r"admit", r"admit"),
     (_ABSENCE_PREFIX + r"apolog", r"apolog"),
 )
@@ -230,8 +230,10 @@ def _style_problems(narration: str, source_text: str, tone: Any) -> list[str]:
             if re.search(rf"\b{word}\b", low) and word not in low_source:
                 problems.append(f'evaluative word "{word}" is not from the source; state facts only')
     for claim, support in ABSENCE_CHECKS:
-        if re.search(claim, narration, re.I) and not re.search(support, source_text, re.I):
-            problems.append("absence claim (someone did not confirm/deny/respond) is not stated in the source")
+        match = re.search(claim, narration, re.I)
+        if match and not re.search(support, source_text, re.I):
+            snippet = narration[max(0, match.start() - 40): match.end() + 40]
+            problems.append(f'absence claim near "...{snippet}..." is not stated in the source; remove it')
     return problems
 
 
@@ -402,6 +404,7 @@ def generate(
         call = call_mistral
 
     usage: dict[str, int] = {}
+    history: list[dict[str, Any]] = []
     meta: dict[str, Any] = {"model": model, "attempts": 0}
     feedback: list[str] | None = None
 
@@ -455,6 +458,7 @@ def generate(
             for key, value in check["usage"].items():
                 usage[key] = usage.get(key, 0) + value
             errors = check["issues"]
+            warnings = warnings + check.get("warnings", [])
         if not errors:
             return {
                 "status": "ok",
@@ -462,9 +466,15 @@ def generate(
                 "warnings": warnings,
                 "meta": meta,
             }
+        history.append({"attempt": attempt, "errors": errors, "script": data})
         feedback = errors
 
-    return {"status": "invalid", "errors": feedback or [], "meta": meta}
+    return {
+        "status": "invalid",
+        "errors": feedback or [],
+        "history": history,
+        "meta": meta,
+    }
 
 
 def print_summary(result: dict[str, Any], stream=sys.stderr) -> None:
