@@ -1,4 +1,3 @@
-cat > scripts/test_curious_verify.py <<'EOF'
 import unittest
 
 from scripts import curious_script as cs
@@ -62,4 +61,3 @@ class CuriousVerifyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-EOF

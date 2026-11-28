@@ -1,4 +1,3 @@
-cat > scripts/curious_verify.py <<'EOF'
 """Second-pass fact check: compare a generated script with its source (one LLM call)."""
 from __future__ import annotations
 
@@ -94,4 +93,3 @@ def verify_script(
     except Exception:
         return {"issues": ["verifier returned an invalid response"], "usage": usage}
     return {"issues": parse_issues(answer), "usage": usage}
-EOF
