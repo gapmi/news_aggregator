@@ -687,9 +687,18 @@ def validate_mistral_video_script(
             })
 
             if not _source_names_mentioned(scene.narration, sources):
+                outlets = []
+                for article in topic.get("evidence_articles") or []:
+                    name = article.get("source_name") if isinstance(article, dict) else None
+                    if not name:
+                        continue
+                    latin = _transliterate_cyrillic(name)
+                    label = name if latin == name else f"{name} ({latin.title()})"
+                    if label not in outlets:
+                        outlets.append(label)
                 errors.append(
-                    f"{prefix} must name the publisher of its story "
-                    "(one of the outlets in that topic's evidence_articles)"
+                    f"{prefix} must name the publisher of its story. "
+                    f"Name one of these outlets: {', '.join(outlets)}"
                 )
 
             unsupported_claims = _unsupported_legal_claims(

@@ -79,6 +79,11 @@ EVIDENCE AND FACTUAL RULES:
     title or summary. A claim made by a government or military body is that
     body's claim: write that it says so, with the outlet reporting it, and
     never present it as the outlet's own finding.
+    Report findings in the source's own wording and strength: no elevated
+    levels is not no lead, and thousands without power is not hundreds of
+    thousands. Never write that evidence or details were not provided.
+    Build each scene around the evidence article marked is_representative
+    true. Use other articles only if they report the same event.
 13. Do not merge distinct events merely because they share an entity or topic.
 14. Do not infer that a source omitted, denied or confirmed something because
     the supplied excerpt does not contain it.
@@ -349,6 +354,7 @@ def _build_llm_input(input_payload: dict[str, Any]) -> dict[str, Any]:
             evidence.append({
                 "source_name": source_name,
                 "narration_name": narration_name,
+                "is_representative": bool(article.get("is_representative")),
                 "title": title,
                 "summary_text": summary,
                 "summary_status": article.get("summary_status"),
