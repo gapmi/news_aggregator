@@ -52,7 +52,7 @@ Rules:
 6. If the source is too thin to support at least 4 facts, set "sufficient_source" to false and explain in "insufficient_reason". Never refuse for any other reason.
 7. Write plain spoken English in short sentences. No emoji, no hashtags, no URLs, no stage directions. Write numbers as digits.
 8. Structure: hook (scene 1), context, development, ending. For serious stories the ending states the outcome or consequences. Total narration 70-180 words; aim for about 120-150 words.
-9. Each scene is 4-15 seconds of narration (about 2.5 words per second).
+9. Each scene is 4-12 seconds of narration (about 2.5 words per second), at most 30 words. Use 5 scenes (6 only if really needed). Pick only the 5-7 strongest facts and leave the rest out; do not try to cover the whole article. When a claim cannot be checked exactly, drop it instead of rewording it with more detail.
 10. "visual_prompt" describes a neutral, realistic illustration of the scene without recognisable real people, text or logos.
 
 Return exactly one JSON object and nothing else, with these keys:
