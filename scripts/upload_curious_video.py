@@ -3,12 +3,14 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 from pathlib import Path
 
 import psycopg2.extras
 
 from clustering.offline import get_conn
 from scripts.run_video_pipeline import ARTIFACTS_ROOT
+import scripts.upload_youtube_video as base_upload
 from scripts.upload_youtube_video import (
     build_youtube_client,
     load_credentials,
@@ -88,6 +90,20 @@ def main() -> int:
             print(json.dumps({"status": "dry_run", **summary}, ensure_ascii=False, indent=2))
             return 0
 
+        token_file = os.environ.get("CURIOUS_YOUTUBE_TOKEN_FILE", "").strip()
+        expected_channel = os.environ.get("CURIOUS_YOUTUBE_CHANNEL_ID", "").strip()
+        if not token_file or not expected_channel:
+            raise RuntimeError(
+                "CURIOUS_YOUTUBE_TOKEN_FILE and CURIOUS_YOUTUBE_CHANNEL_ID must be set; "
+                "refusing to use the news channel token"
+            )
+        token_path = Path(token_file)
+        if not token_path.is_file():
+            raise RuntimeError(f"Curious YouTube token file not found: {token_path}")
+        if token_path.resolve() == Path(base_upload.TOKEN_FILE).resolve():
+            raise RuntimeError("The curious token file must differ from the news token file")
+        base_upload.TOKEN_FILE = token_path
+
         with conn.cursor() as cur:
             cur.execute(LOCK_SQL)
             lock_acquired = bool(cur.fetchone()[0])
@@ -117,6 +133,14 @@ def main() -> int:
             made_for_kids=False,
         )
 
+        actual_channel = str((response.get("snippet") or {}).get("channelId") or "")
+        if actual_channel and actual_channel != expected_channel:
+            log.critical("Uploaded to an UNEXPECTED channel: expected=%s actual=%s video=%s",
+                         expected_channel, actual_channel, response.get("id"))
+            raise RuntimeError(
+                f"Uploaded to unexpected channel {actual_channel}; remove video {response.get('id')} manually")
+        if not actual_channel:
+            log.warning("YouTube response had no channelId; channel not verified")
         video_id = response.get("id")
         if not isinstance(video_id, str) or not video_id.strip():
             raise RuntimeError("YouTube returned no video ID; reconcile manually")

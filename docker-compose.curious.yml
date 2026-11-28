@@ -1,0 +1,28 @@
+services:
+  curious-worker:
+    image: news_aggregator-app:latest
+    container_name: news_curious_worker
+    restart: unless-stopped
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    depends_on:
+      - db
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD}
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/news_db
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY}
+      CARTESIA_API_KEY: ${CARTESIA_API_KEY}
+      CARTESIA_TTS_MODEL: ${CARTESIA_TTS_MODEL}
+      CARTESIA_VOICE_ID: ${CARTESIA_VOICE_ID}
+      CURIOUS_WORKER_POLL_SECONDS: "30"
+      CURIOUS_MAX_JOBS_PER_DAY: "10"
+      CURIOUS_UPLOAD_ENABLED: ${CURIOUS_UPLOAD_ENABLED:-false}
+      CURIOUS_YOUTUBE_TOKEN_FILE: ${CURIOUS_YOUTUBE_TOKEN_FILE:-}
+      CURIOUS_YOUTUBE_CHANNEL_ID: ${CURIOUS_YOUTUBE_CHANNEL_ID:-}
+      YOUTUBE_TOKEN_FILE: /app/secrets/youtube_token.json
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./secrets:/app/secrets
+      - ./media:/app/media:ro
+    command: ["python", "-m", "scripts.curious_worker"]

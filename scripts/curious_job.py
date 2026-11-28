@@ -86,6 +86,78 @@ def cmd_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_enqueue(args: argparse.Namespace) -> int:
+    options = {}
+    if args.title:
+        options["title"] = args.title.strip()[:100]
+    files = [name.strip() for name in args.image_file if name.strip()]
+    if files:
+        options["image_files"] = files
+    if args.no_article_images:
+        options["article_images"] = False
+
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            try:
+                cur.execute(
+                    "INSERT INTO curious_video_jobs (origin, input_type, story_id, requested_by, topic_json, status) "
+                    "VALUES ('manual', 'story', %s, 'cli', %s, 'queued') RETURNING id",
+                    (args.story_id, psycopg2.extras.Json({"options": options})),
+                )
+            except psycopg2.errors.UniqueViolation:
+                conn.rollback()
+                raise SystemExit(f"story {args.story_id} already has an active job")
+            except psycopg2.errors.ForeignKeyViolation:
+                conn.rollback()
+                raise SystemExit(f"story {args.story_id} does not exist")
+            job_id = int(cur.fetchone()[0])
+        conn.commit()
+    finally:
+        conn.close()
+    print(json.dumps({"job_id": job_id, "run_id": 9_000_000 + job_id, "status": "queued"}))
+    return 0
+
+
+def cmd_retry(args: argparse.Namespace) -> int:
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE curious_video_jobs SET status = CASE WHEN script_json IS NULL THEN 'queued' "
+                "ELSE 'script_ready' END, error = NULL, finished_at = NULL, updated_at = NOW() "
+                "WHERE id = %s AND status = 'failed' RETURNING status",
+                (args.job_id,),
+            )
+            row = cur.fetchone()
+        conn.commit()
+    finally:
+        conn.close()
+    if row is None:
+        raise SystemExit(f"job {args.job_id} is not in status 'failed'")
+    print(json.dumps({"job_id": args.job_id, "status": row[0]}))
+    return 0
+
+
+def cmd_cancel(args: argparse.Namespace) -> int:
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE curious_video_jobs SET status = 'cancelled', finished_at = NOW(), updated_at = NOW() "
+                "WHERE id = %s AND status IN ('queued', 'script_ready', 'failed', 'rendered') RETURNING id",
+                (args.job_id,),
+            )
+            row = cur.fetchone()
+        conn.commit()
+    finally:
+        conn.close()
+    if row is None:
+        raise SystemExit(f"job {args.job_id} cannot be cancelled in its current status")
+    print(json.dumps({"job_id": args.job_id, "status": "cancelled"}))
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Manage curious video jobs.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -98,6 +170,21 @@ def main() -> int:
                         help="Wikimedia Commons file title; repeat for several files")
     create.add_argument("--no-article-images", action="store_true")
     create.set_defaults(func=cmd_create)
+
+    enqueue = sub.add_parser("enqueue")
+    enqueue.add_argument("--story-id", type=int, required=True)
+    enqueue.add_argument("--title", default=None)
+    enqueue.add_argument("--image-file", action="append", default=[])
+    enqueue.add_argument("--no-article-images", action="store_true")
+    enqueue.set_defaults(func=cmd_enqueue)
+
+    retry = sub.add_parser("retry")
+    retry.add_argument("--job-id", type=int, required=True)
+    retry.set_defaults(func=cmd_retry)
+
+    cancel = sub.add_parser("cancel")
+    cancel.add_argument("--job-id", type=int, required=True)
+    cancel.set_defaults(func=cmd_cancel)
 
     listing = sub.add_parser("list")
     listing.set_defaults(func=cmd_list)
