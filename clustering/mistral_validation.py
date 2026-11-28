@@ -708,10 +708,23 @@ def validate_mistral_video_script(
                 f"max={MAX_SCENES_PER_TOPIC}, actual={count}"
             )
         elif count > 1:
-            logger.warning(
-                "Editorial topic is covered by %s scenes: %r",
-                count, reference,
-            )
+            uncovered = [
+                other for other in topics
+                if reference_counts[other] == 0
+            ]
+            if uncovered:
+                errors.append(
+                    "Editorial topic is covered by several scenes while "
+                    "other topics have no scene: "
+                    f"topic_reference={reference!r}, scenes={count}, "
+                    f"uncovered={uncovered}. Use one scene for this topic "
+                    "and give a scene to each uncovered topic"
+                )
+            else:
+                logger.warning(
+                    "Editorial topic is covered by %s scenes: %r",
+                    count, reference,
+                )
         elif count == 0:
             if reference in priority_references:
                 errors.append(
