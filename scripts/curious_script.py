@@ -116,6 +116,43 @@ def load_text_source(text: str, name: str, title: str) -> Source:
     return Source(kind="text", name=name, url="", title=title, text=text)
 
 
+def load_story_source(story_id: int) -> Source:
+    from clustering.offline import get_conn
+
+    query = """
+        SELECT a.source, a.url, a.title, t.full_text
+        FROM public.curious_stories AS s
+        JOIN public.articles AS a ON a.id = s.seed_article_id
+        LEFT JOIN LATERAL (
+            SELECT full_text FROM public.curious_article_texts
+            WHERE article_id = a.id ORDER BY id DESC LIMIT 1
+        ) AS t ON TRUE
+        WHERE s.id = %s
+    """
+    try:
+        conn = get_conn()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(query, (story_id,))
+                row = cur.fetchone()
+        finally:
+            conn.close()
+    except Exception as exc:
+        raise SourceError(f"Database error: {exc}") from exc
+    if not row:
+        raise SourceError(f"Story {story_id} was not found")
+    name, url, title, text = row
+    if not text or not text.strip():
+        raise SourceError(f"Story {story_id} has no stored article text; use --url")
+    return Source(
+        kind="story",
+        name=name or "the source",
+        url=url or "",
+        title=title or "",
+        text=text,
+    )
+
+
 def build_request(
     source: Source,
     *,
@@ -390,6 +427,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     group.add_argument("--url")
     group.add_argument("--text")
     group.add_argument("--text-file", help="Path to a UTF-8 file, or - for stdin")
+    group.add_argument("--story-id", type=int, help="Use stored text of curious_stories.id (reads the DB)")
     parser.add_argument("--source-name", default="news reports")
     parser.add_argument("--title", default="")
     parser.add_argument("--model", default=DEFAULT_MODEL)
@@ -405,6 +443,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.url:
             source = load_url_source(args.url)
+        elif args.story_id:
+            source = load_story_source(args.story_id)
         else:
             if args.text_file == "-":
                 text = sys.stdin.read()

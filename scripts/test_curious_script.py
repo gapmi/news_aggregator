@@ -131,6 +131,10 @@ class CuriousScriptTests(unittest.TestCase):
     def test_default_model_is_pinned(self):
         self.assertNotIn("latest", cs.DEFAULT_MODEL)
         
+    def test_story_id_argument(self):
+        args = cs.parse_args(["--story-id", "3"])
+        self.assertEqual(args.story_id, 3)
+
     def test_short_text_rejected(self):
         with self.assertRaises(cs.SourceError):
             cs.load_text_source("funny penguins", "news", "")
