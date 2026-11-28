@@ -46,6 +46,29 @@ class RelevanceTest(unittest.TestCase):
         regional = item("Weekly market opens", "continuation", arts("Weekly market opens", "Market day"))
         self.assertEqual(pick([pronoun, regional]), "Weekly market opens")
 
+    def test_russian_domestic_news_not_boosted(self):
+        crime = item(
+            "Россиянин жестоко расправился со знакомым во время застолья",
+            "reframed",
+            arts("Россиянин расправился со знакомым", "Задержан подозреваемый"),
+        )
+        cup = item(
+            "Баскетболистки МИНСКА сыграют в финале Кубка Беларуси",
+            "reframed",
+            arts("Баскетболистки сыграют в финале Кубка Беларуси", "Финал кубка"),
+        )
+        regional = item("Weekly market opens", "continuation", arts("Weekly market opens", "Market day"))
+        self.assertEqual(pick([crime, cup, regional]), "Weekly market opens")
+
+    def test_russian_diplomacy_boosted(self):
+        mfa = item(
+            "МИД: китайский опыт госуправления интересен Беларуси",
+            "reframed",
+            arts("МИД: китайский опыт", "Китай и Беларусь"),
+        )
+        regional = item("Weekly market opens", "continuation", arts("Weekly market opens", "Market day"))
+        self.assertEqual(pick([regional, mfa]), "МИД: китайский опыт госуправления интересен Беларуси")
+
     def test_scoreboard_excluded(self):
         score = item(
             "Jamaica vs. Costa Rica (27 de Nov., 2026) Estadísticas del equipo",

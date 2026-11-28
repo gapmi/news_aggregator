@@ -103,7 +103,7 @@ US_RELEVANCE_PATTERNS = (
 
 WORLD_POWER_PATTERNS = (
     r"(?i)\b(?:china|chinese|beijing|russia|russian|moscow|kremlin|iran|israel|gaza|ukraine|nato|european\s+union|taiwan|north\s+korea)\b",
-    r"(?i)\b(?:китай\w*|росси\w*|иран\w*|израил\w*|украин\w*|нато|евросоюз|беларус\w*)\b",
+    r"(?i)\b(?:китай\w*|иран\w*|израил\w*|нато|евросоюз|санкци\w*|переговор\w*|минобороны|мид)\b",
     r"(?i)\b(?:china|rusia|ir[aá]n|israel|ucrania|otan|uni[oó]n\s+europea)\b",
 )
 
