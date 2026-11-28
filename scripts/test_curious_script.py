@@ -120,6 +120,17 @@ class CuriousScriptTests(unittest.TestCase):
         self.assertEqual(result["status"], "insufficient")
         self.assertEqual(len(calls), 1)
 
+    def test_api_error_returns_error_status(self):
+        def fake_call(body):
+            raise RuntimeError("boom")
+
+        result = cs.generate(source(), call=fake_call)
+        self.assertEqual(result["status"], "error")
+        self.assertIn("boom", result["error"])
+
+    def test_default_model_is_pinned(self):
+        self.assertNotIn("latest", cs.DEFAULT_MODEL)
+        
     def test_short_text_rejected(self):
         with self.assertRaises(cs.SourceError):
             cs.load_text_source("funny penguins", "news", "")

@@ -311,7 +311,15 @@ def generate(
     feedback: list[str] | None = None
 
     for attempt in range(1, max_attempts + 1):
-        result = call(build_request(source, model=model, feedback=feedback))
+        try:
+            result = call(build_request(source, model=model, feedback=feedback))
+        except Exception as exc:
+            meta["attempts"] = attempt
+            return {
+                "status": "error",
+                "error": f"{type(exc).__name__}: {exc}",
+                "meta": meta,
+            }
         meta.update(
             attempts=attempt,
             model=result.model or model,
@@ -357,6 +365,8 @@ def print_summary(result: dict[str, Any], stream=sys.stderr) -> None:
     out(f"status: {result['status']}  attempts: {meta.get('attempts')}  usage: {meta.get('usage')}")
     if result["status"] == "insufficient":
         out(f"reason: {result['reason']}")
+    elif result["status"] == "error":
+        out(f"error: {result['error']}")
     elif result["status"] == "invalid":
         for error in result["errors"]:
             out(f"  error: {error}")
