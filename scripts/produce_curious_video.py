@@ -18,7 +18,6 @@ import psycopg2.extras
 from scripts.run_video_pipeline import (
     ARTIFACTS_ROOT,
     DEFAULT_MAX_ASSETS_PER_SCENE,
-    complete_pipeline_record,
     get_conn,
     load_audio_duration,
     load_branding_duration,
@@ -27,7 +26,6 @@ from scripts.run_video_pipeline import (
     render_report_has_issue_date,
     run_command,
     try_acquire_lock,
-    update_pipeline_meta,
     validate_final_video,
 )
 from scripts.video_date import format_issue_date
@@ -97,11 +95,30 @@ def claim_job(conn, job_id: int) -> dict[str, Any]:
 def set_job_run(conn, job_id: int, pipeline_run_id: int, artifact_dir: Path) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE curious_video_jobs SET pipeline_run_id = %s, artifact_dir = %s, "
+            "UPDATE curious_video_jobs SET artifact_dir = %s, "
             "updated_at = NOW() WHERE id = %s",
-            (pipeline_run_id, str(artifact_dir), job_id),
+            (str(artifact_dir), job_id),
         )
     conn.commit()
+
+
+def update_pipeline_meta(conn, *, pipeline_run_id: int, patch: dict[str, Any]) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE curious_video_jobs SET topic_json = topic_json || %s::jsonb, "
+            "updated_at = NOW() WHERE id = %s",
+            (json.dumps(patch), pipeline_run_id),
+        )
+    conn.commit()
+
+
+def complete_pipeline_record(conn, *, pipeline_run_id: int, run_id: int, status: str,
+                             error: str | None, patch: dict[str, Any]) -> None:
+    update_pipeline_meta(
+        conn,
+        pipeline_run_id=pipeline_run_id,
+        patch={**patch, "run_status": status, "run_error": error},
+    )
 
 
 def finish_job(conn, job_id: int, *, status: str, error: str | None, finished: bool) -> None:
@@ -185,9 +202,11 @@ def check_scenes(script: dict[str, Any]) -> list[dict[str, Any]]:
 
 def build_description(title: str, article: dict[str, Any]) -> str:
     source = article["source"] or "the source article"
+    published = str(article.get("published") or "")[:10]
+    published_note = f" (published {published})" if published else ""
     return (
         f"{title}\n\n"
-        f"Source: {source} - {article['url']}\n\n"
+        f"Source: {source}{published_note} - {article['url']}\n\n"
         "Automated summary. Statements about people are claims or allegations "
         "as reported by the source and have not been independently verified. "
         "Narration is AI-generated."
@@ -248,9 +267,9 @@ def write_candidates(path: Path, run_id: int, scenes: list[dict[str, Any]],
 def start_record(conn, run_id: int, meta: dict[str, Any]) -> int:
     with conn.cursor() as cur:
         cur.execute(
-            "INSERT INTO pipeline_runs (job_type, status, related_run_id, meta) "
-            "VALUES ('video_pipeline', 'running', %s, %s) RETURNING id",
-            (run_id, psycopg2.extras.Json(meta)),
+            "UPDATE curious_video_jobs SET topic_json = %s, updated_at = NOW() "
+            "WHERE id = %s RETURNING id",
+            (psycopg2.extras.Json(meta), run_id - RUN_ID_OFFSET),
         )
         pipeline_run_id = int(cur.fetchone()[0])
     conn.commit()
