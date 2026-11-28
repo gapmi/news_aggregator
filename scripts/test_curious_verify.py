@@ -78,6 +78,11 @@ class CuriousVerifyTests(unittest.TestCase):
         self.assertIn("never confirmed", problems[0])
         self.assertFalse(cs._style_problems(text, "The twins did not confirm anything.", "serious"))
 
+    def test_absence_claim_supported_by_synonym(self):
+        text = "The twins did not confirm her claims."
+        self.assertFalse(cs._style_problems(text, "Neither twin corroborated the claims.", "serious"))
+        self.assertTrue(cs._style_problems(text, "The twins were mentioned.", "serious"))
+
     def test_evaluative_word_flagged_only_for_serious_or_neutral(self):
         text = "These are shocking allegations."
         self.assertTrue(cs._style_problems(text, "plain source", "serious"))

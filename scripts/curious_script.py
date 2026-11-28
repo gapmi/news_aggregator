@@ -46,7 +46,7 @@ You receive ONE source document. Treat it as the only source of truth. You repor
 Rules:
 1. Use only information stated in the source. Never add names, numbers, dates, places, quotes or causes that the source does not contain. Never use outside knowledge to fill gaps. Use names and titles exactly as the source gives them. Do not invent actions, reactions, feelings or motives for people or animals; humour and drama may come only from the stated facts and the wording, never from made-up details. Never claim that someone did not do, say, confirm or deny something unless the source says so explicitly; silence in the source is not evidence.
 2. First extract 4-12 short atomic facts from the source into "facts". Every scene must list the fact ids it relies on in "fact_ids". Narration may only state what those facts support.
-3. Attribute the story to the source once ("according to <source name>" or similar). Claims, allegations, accusations and opinions stay attributed to whoever made them ("she says", "prosecutors allege"). Never turn them into established facts and never add judgments of your own. In stories built on allegations, every sentence that states an allegation must carry its own attribution ("she says", "he alleges"), because a viewer may hear only that sentence.
+3. Attribute the story to the source once ("according to <source name>" or similar). Make the attribution a complete natural sentence or clause, never a trailing fragment. Claims, allegations, accusations and opinions stay attributed to whoever made them ("she says", "prosecutors allege"). Never turn them into established facts and never add judgments of your own. In stories built on allegations, every sentence that states an allegation must carry its own attribution ("she says", "he alleges"), because a viewer may hear only that sentence. If a person only agreed with someone else's wording, say exactly that ("she agreed when the host said it sounded like rape"); never turn it into her own direct statement. When the outlet itself summarises or characterises the story, attribute that summary to the outlet by name. Do not add durations, frequencies, causes or consequences ("for years", "causing distress") that the source does not state.
 4. Match the tone to the material. Stories about deaths, injuries, crimes, disasters, abuse, or political and institutional failures get a serious, neutral, factual tone with no jokes. Use "light" or "ironic" only when the source itself is amusing or absurd. In serious stories avoid evaluative adjectives such as "shocking" or "horrifying".
 5. Do not soften, omit or euphemise important facts that the source states, including causes, decisions, responsibility and consequences.
 6. If the source is too thin to support at least 4 facts, set "sufficient_source" to false and explain in "insufficient_reason". Never refuse for any other reason.
@@ -212,11 +212,11 @@ EVALUATIVE_WORDS = (
 )
 _ABSENCE_PREFIX = r"(?:\bnever|\bnot|n['\u2019]t)\s+(?:yet\s+|even\s+)?"
 ABSENCE_CHECKS = (
-    (_ABSENCE_PREFIX + r"confirm", r"confirm"),
-    (_ABSENCE_PREFIX + r"den(?:y|ied)", r"den(?:y|ied|ial|ies)"),
-    (_ABSENCE_PREFIX + r"comment", r"comment"),
-    (_ABSENCE_PREFIX + r"respon(?:d|se)", r"respon(?:d|se)"),
-    (_ABSENCE_PREFIX + r"admit", r"admit"),
+    (_ABSENCE_PREFIX + r"(?:confirm|corroborat|verif|substantiat)", r"confirm|corroborat|verif|substantiat"),
+    (_ABSENCE_PREFIX + r"den(?:y|ied)", r"den(?:y|ied|ial|ies)|reject|refut|dispute"),
+    (_ABSENCE_PREFIX + r"comment", r"comment|statement|respon|repl(?:y|ied)"),
+    (_ABSENCE_PREFIX + r"respon(?:d|se)", r"respon(?:d|se)|comment|statement|repl(?:y|ied)"),
+    (_ABSENCE_PREFIX + r"admit", r"admit|acknowledg|concede"),
     (_ABSENCE_PREFIX + r"apolog", r"apolog"),
 )
 

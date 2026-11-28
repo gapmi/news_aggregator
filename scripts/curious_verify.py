@@ -15,7 +15,7 @@ You receive a SOURCE document and a SCRIPT written from it. Check every narratio
 - absence_claim: says that someone did not do, say, confirm, deny or respond to something, unless the source says so explicitly.
 - misattributed: credits a statement or characterisation to the wrong person or outlet, or credits the source for something it does not say.
 - evaluative: adds the writer's own judgment or an emotionally loaded adjective that is not a quote from the source.
-Do not report style preferences. Do not report omissions. A paraphrase that preserves the meaning is fine.
+Pay particular attention to added durations, frequencies, amounts, causes and consequences ("for years", "causing distress"), and to verbs that make a statement stronger or weaker than the source (agreed vs said, claimed vs proved). Do not report style preferences. Do not report omissions. A paraphrase that preserves the meaning is fine.
 Set "severity" to "major" when a viewer would be misled about who did what, how much, when or why, or when an allegation is presented as fact. Use "minor" only for harmless imprecision of wording that does not change the meaning.
 
 Return one JSON object only:
