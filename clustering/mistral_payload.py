@@ -88,6 +88,25 @@ CULTURE_TRIVIA_PATTERNS = (
     r"(?i)\bтест\s+по\s+(?:кино|фильм\w*|сериал\w*|музык\w*|литератур\w*|истори\w*|географ\w*)",
 )
 
+SPORTS_SCOREBOARD_PATTERNS = (
+    r"(?i)\bestad[ií]sticas\s+del\s+equipo\b",
+    r"(?i)\bresultados\s+en\s+vivo\b",
+    r"(?i)\bvs\.?\s.{0,60}\(\d{1,2}\s+de\s+\w+\.?,?\s+\d{4}\)",
+)
+
+US_RELEVANCE_PATTERNS = (
+    r"(?i)\bu\.s\.|(?-i:\bUS\b)|\bunited\s+states\b|\bamericans\b",
+    r"(?i)\b(?:white\s+house|congress|senate|pentagon|supreme\s+court|federal\s+reserve|wall\s+street|trump|biden)\b",
+    r"(?i)\b(?:estados\s+unidos|eeuu|ee\.\s?uu\.?)",
+    r"(?i)\b(?:сша|белый\s+дом|вашингтон|пентагон)\b",
+)
+
+WORLD_POWER_PATTERNS = (
+    r"(?i)\b(?:china|chinese|beijing|russia|russian|moscow|kremlin|iran|israel|gaza|ukraine|nato|european\s+union|taiwan|north\s+korea)\b",
+    r"(?i)\b(?:китай\w*|росси\w*|иран\w*|израил\w*|украин\w*|нато|евросоюз|беларус\w*)\b",
+    r"(?i)\b(?:china|rusia|ir[aá]n|israel|ucrania|otan|uni[oó]n\s+europea)\b",
+)
+
 RECENT_ISSUES_COOLDOWN = int(os.getenv("VIDEO_TOPIC_COOLDOWN_ISSUES", "2"))
 REPEAT_TITLE_JACCARD = 0.6
 
@@ -170,6 +189,8 @@ def _editorial_exclusion_reason(
         return "gambling_promotion"
     if _matches_any(topic_text, CULTURE_TRIVIA_PATTERNS):
         return "culture_trivia"
+    if _matches_any(topic_text, SPORTS_SCOREBOARD_PATTERNS):
+        return "sports_scoreboard"
     articles = [
         article
         for article in item.get("evidence_articles") or []
@@ -931,7 +952,22 @@ def _select_editorial_topics(
             return False
         return int(item.get("_current_size", 0)) >= MIN_EDITORIAL_CLUSTER_SIZE
 
-    def rank(item: dict[str, Any]) -> tuple[int, int, int, float, str]:
+    def relevance_tier(item: dict[str, Any]) -> int:
+        text = " ".join(
+            [str(item.get("public_topic_title") or "")]
+            + [
+                str(article.get("title") or "")
+                for article in item.get("evidence_articles") or []
+                if isinstance(article, dict)
+            ]
+        )
+        if _matches_any(text, US_RELEVANCE_PATTERNS):
+            return 2
+        if _matches_any(text, WORLD_POWER_PATTERNS):
+            return 1
+        return 0
+
+    def rank(item: dict[str, Any]) -> tuple:
         current_size = int(item.get("_current_size", 0))
         previous_size = int(item.get("_previous_size", 0))
 
@@ -942,6 +978,7 @@ def _select_editorial_topics(
         }.get(item["transition_type"], 0)
 
         return (
+            relevance_tier(item),
             type_bonus,
             current_size + abs(current_size - previous_size),
             source_count(item),
