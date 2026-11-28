@@ -145,6 +145,19 @@ class CuriousScriptTests(unittest.TestCase):
         self.assertEqual(cs._ungrounded_names("Today Hefner\u2019s lawyer spoke.", "hefner's lawyer", ""), [])
         self.assertEqual(cs._ungrounded_names("Today Acme spoke.", "x", "Acme News"), [])
 
+    def test_many_facts_do_not_cascade(self):
+        data = good_data()
+        data["facts"] = [{"id": f"f{i}", "text": f"fact {i}"} for i in range(1, 26)]
+        errors, _ = cs.validate_script(data, SOURCE)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("got 25", errors[0])
+
+    def test_fourteen_facts_are_allowed(self):
+        data = good_data()
+        data["facts"] = [{"id": f"f{i}", "text": f"fact {i}"} for i in range(1, 15)]
+        errors, _ = cs.validate_script(data, SOURCE)
+        self.assertEqual(errors, [])
+
     def test_short_text_rejected(self):
         with self.assertRaises(cs.SourceError):
             cs.load_text_source("funny penguins", "news", "")

@@ -24,7 +24,7 @@ MAX_SOURCE_CHARS = 12000
 MIN_SOURCE_CHARS = 200
 MIN_SCENES, MAX_SCENES = 4, 8
 MIN_SCENE_SECONDS, MAX_SCENE_SECONDS = 4, 15
-MIN_FACTS, MAX_FACTS = 4, 12
+MIN_FACTS, MAX_FACTS = 4, 20
 MIN_TOTAL_WORDS, MAX_TOTAL_WORDS = 70, 160
 WORDS_PER_SECOND = 2.5
 TONES = {"light", "ironic", "neutral", "serious"}
@@ -45,7 +45,7 @@ You receive ONE source document. Treat it as the only source of truth. You repor
 
 Rules:
 1. Use only information stated in the source. Never add names, numbers, dates, places, quotes or causes that the source does not contain. Never use outside knowledge to fill gaps. Use names and titles exactly as the source gives them. Do not invent actions, reactions, feelings or motives for people or animals; humour and drama may come only from the stated facts and the wording, never from made-up details. Never claim that someone did not do, say, confirm or deny something unless the source says so explicitly; silence in the source is not evidence.
-2. First extract 4-12 short atomic facts from the source into "facts". Every scene must list the fact ids it relies on in "fact_ids". Narration may only state what those facts support.
+2. First extract 4-20 short atomic facts from the source into "facts". Every scene must list the fact ids it relies on in "fact_ids". Narration may only state what those facts support.
 3. Attribute the story to the source once ("according to <source name>" or similar). Make the attribution a complete natural sentence or clause, never a trailing fragment. Claims, allegations, accusations and opinions stay attributed to whoever made them ("she says", "prosecutors allege"). Never turn them into established facts and never add judgments of your own. In stories built on allegations, every sentence that states an allegation must carry its own attribution ("she says", "he alleges"), because a viewer may hear only that sentence. If a person only agreed with someone else's wording, say exactly that ("she agreed when the host said it sounded like rape"); never turn it into her own direct statement. When the outlet itself summarises or characterises the story, attribute that summary to the outlet by name. Do not add durations, frequencies, causes or consequences ("for years", "causing distress") that the source does not state.
 4. Match the tone to the material. Stories about deaths, injuries, crimes, disasters, abuse, or political and institutional failures get a serious, neutral, factual tone with no jokes. Use "light" or "ironic" only when the source itself is amusing or absurd. In serious stories avoid evaluative adjectives such as "shocking" or "horrifying".
 5. Do not soften, omit or euphemise important facts that the source states, including causes, decisions, responsibility and consequences.
@@ -273,8 +273,16 @@ def validate_script(data: Any, source_text: str, source_name: str = "") -> tuple
 
     facts = data.get("facts")
     fact_ids: set[str] = set()
+    known_fact_ids = {
+        f["id"]
+        for f in (facts if isinstance(facts, list) else [])
+        if isinstance(f, dict) and isinstance(f.get("id"), str)
+    }
     if not isinstance(facts, list) or not MIN_FACTS <= len(facts) <= MAX_FACTS:
-        errors.append(f"facts must be a list of {MIN_FACTS}-{MAX_FACTS} items")
+        errors.append(
+            f"facts must be a list of {MIN_FACTS}-{MAX_FACTS} items "
+            f"(got {len(facts) if isinstance(facts, list) else type(facts).__name__})"
+        )
     else:
         for fact in facts:
             if (
@@ -343,7 +351,7 @@ def validate_script(data: Any, source_text: str, source_name: str = "") -> tuple
         if (
             not isinstance(ids, list)
             or not ids
-            or not all(isinstance(i, str) and i in fact_ids for i in ids)
+            or not all(isinstance(i, str) and i in known_fact_ids for i in ids)
         ):
             errors.append(f"{label}: fact_ids must reference existing facts")
         prompt = scene.get("visual_prompt")
