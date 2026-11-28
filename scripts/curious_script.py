@@ -44,10 +44,10 @@ SYSTEM_PROMPT = """You write scripts for short vertical videos (30-60 seconds) t
 You receive ONE source document. Treat it as the only source of truth. You report what the source says; you do not decide which topics are allowed.
 
 Rules:
-1. Use only information stated in the source. Never add names, numbers, dates, places, quotes or causes that the source does not contain. Never use outside knowledge to fill gaps. Use names and titles exactly as the source gives them. Do not invent actions, reactions, feelings or motives for people or animals; humour and drama may come only from the stated facts and the wording, never from made-up details.
+1. Use only information stated in the source. Never add names, numbers, dates, places, quotes or causes that the source does not contain. Never use outside knowledge to fill gaps. Use names and titles exactly as the source gives them. Do not invent actions, reactions, feelings or motives for people or animals; humour and drama may come only from the stated facts and the wording, never from made-up details. Never claim that someone did not do, say, confirm or deny something unless the source says so explicitly; silence in the source is not evidence.
 2. First extract 4-12 short atomic facts from the source into "facts". Every scene must list the fact ids it relies on in "fact_ids". Narration may only state what those facts support.
-3. Attribute the story to the source once ("according to <source name>" or similar). Claims, allegations, accusations and opinions stay attributed to whoever made them ("she says", "prosecutors allege"). Never turn them into established facts and never add judgments of your own.
-4. Match the tone to the material. Stories about deaths, injuries, crimes, disasters, abuse, or political and institutional failures get a serious, neutral, factual tone with no jokes. Use "light" or "ironic" only when the source itself is amusing or absurd.
+3. Attribute the story to the source once ("according to <source name>" or similar). Claims, allegations, accusations and opinions stay attributed to whoever made them ("she says", "prosecutors allege"). Never turn them into established facts and never add judgments of your own. In stories built on allegations, every sentence that states an allegation must carry its own attribution ("she says", "he alleges"), because a viewer may hear only that sentence.
+4. Match the tone to the material. Stories about deaths, injuries, crimes, disasters, abuse, or political and institutional failures get a serious, neutral, factual tone with no jokes. Use "light" or "ironic" only when the source itself is amusing or absurd. In serious stories avoid evaluative adjectives such as "shocking" or "horrifying".
 5. Do not soften, omit or euphemise important facts that the source states, including causes, decisions, responsibility and consequences.
 6. If the source is too thin to support at least 4 facts, set "sufficient_source" to false and explain in "insufficient_reason". Never refuse for any other reason.
 7. Write plain spoken English in short sentences. No emoji, no hashtags, no URLs, no stage directions. Write numbers as digits.
@@ -189,15 +189,50 @@ def _numbers(text: str) -> set[str]:
     return {m.replace(",", "") for m in NUM_RE.findall(text)}
 
 
-def _ungrounded_names(narration: str, source_text: str) -> list[str]:
-    source = source_text.lower()
+def _norm(text: str) -> str:
+    return text.replace("\u2019", "'").lower()
+
+
+def _ungrounded_names(narration: str, source_text: str, source_name: str = "") -> list[str]:
+    source = _norm(source_text) + " " + _norm(source_name)
     found = []
     for sentence in re.split(r"(?<=[.!?])\s+", narration):
         for word in sentence.split()[1:]:
             word = word.strip(".,;:!?\"'()\u201c\u201d\u2018\u2019")
-            if NAME_RE.fullmatch(word) and word.lower() not in source:
+            if word.endswith(("'s", "\u2019s")):
+                word = word[:-2]
+            if NAME_RE.fullmatch(word) and _norm(word) not in source:
                 found.append(word)
     return found
+
+
+EVALUATIVE_WORDS = (
+    "shocking", "horrifying", "horrific", "disturbing", "appalling",
+    "outrageous", "terrifying", "heartbreaking", "unbelievable", "incredible",
+)
+_ABSENCE_PREFIX = r"(?:\bnever|\bnot|n['\u2019]t)\s+(?:yet\s+|even\s+)?"
+ABSENCE_CHECKS = (
+    (_ABSENCE_PREFIX + r"confirm", r"confirm"),
+    (_ABSENCE_PREFIX + r"den(?:y|ied)", r"den(?:y|ied|ial|ies)"),
+    (_ABSENCE_PREFIX + r"comment", r"comment"),
+    (_ABSENCE_PREFIX + r"respon", r"respon"),
+    (_ABSENCE_PREFIX + r"admit", r"admit"),
+    (_ABSENCE_PREFIX + r"apolog", r"apolog"),
+)
+
+
+def _style_problems(narration: str, source_text: str, tone: Any) -> list[str]:
+    problems = []
+    low = narration.replace("\u2019", "'").lower()
+    low_source = source_text.replace("\u2019", "'").lower()
+    if tone in ("serious", "neutral"):
+        for word in EVALUATIVE_WORDS:
+            if re.search(rf"\b{word}\b", low) and word not in low_source:
+                problems.append(f'evaluative word "{word}" is not from the source; state facts only')
+    for claim, support in ABSENCE_CHECKS:
+        if re.search(claim, narration, re.I) and not re.search(support, source_text, re.I):
+            problems.append("absence claim (someone did not confirm/deny/respond) is not stated in the source")
+    return problems
 
 
 def decide(data: Any) -> str | None:
@@ -207,7 +242,19 @@ def decide(data: Any) -> str | None:
     return None
 
 
-def validate_script(data: Any, source_text: str) -> tuple[list[str], list[str]]:
+def _attributes_source(scenes: list[Any], source_name: str) -> bool:
+    name = _norm(source_name).strip()
+    for scene in scenes:
+        narration = scene.get("narration") if isinstance(scene, dict) else None
+        if not isinstance(narration, str):
+            continue
+        low = _norm(narration)
+        if "according to" in low or (name and name in low):
+            return True
+    return False
+
+
+def validate_script(data: Any, source_text: str, source_name: str = "") -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
     if not isinstance(data, dict):
@@ -285,9 +332,11 @@ def validate_script(data: Any, source_text: str) -> tuple[list[str], list[str]]:
         missing = sorted(_numbers(narration) - source_numbers)
         if missing:
             errors.append(f"{label}: numbers not found in the source: {', '.join(missing)}")
-        names = sorted(set(_ungrounded_names(narration, source_text)))
+        names = sorted(set(_ungrounded_names(narration, source_text, source_name)))
         if names:
             warnings.append(f"{label}: names not found in the source: {', '.join(names)}")
+        for problem in _style_problems(narration, source_text, data.get("tone")):
+            errors.append(f"{label}: {problem}")
         ids = scene.get("fact_ids")
         if (
             not isinstance(ids, list)
@@ -299,6 +348,11 @@ def validate_script(data: Any, source_text: str) -> tuple[list[str], list[str]]:
         if not isinstance(prompt, str) or not prompt.strip():
             errors.append(f"{label}: visual_prompt must be non-empty text")
 
+    if not _attributes_source(scenes, source_name):
+        errors.append(
+            "no scene attributes the story to the source; "
+            'mention it once, e.g. "according to <source name>"'
+        )
     if not MIN_TOTAL_WORDS <= total_words <= MAX_TOTAL_WORDS:
         errors.append(
             f"total narration must be {MIN_TOTAL_WORDS}-{MAX_TOTAL_WORDS} words, got {total_words}"
@@ -338,7 +392,8 @@ def generate(
     source: Source,
     *,
     model: str = DEFAULT_MODEL,
-    max_attempts: int = 2,
+    max_attempts: int = 3,
+    verify: bool = False,
     call: Callable[[dict[str, Any]], Any] | None = None,
 ) -> dict[str, Any]:
     if call is None:
@@ -384,7 +439,22 @@ def generate(
         if reason:
             return {"status": "insufficient", "reason": reason, "meta": meta}
 
-        errors, warnings = validate_script(data, source.text)
+        errors, warnings = validate_script(data, source.text, source.name)
+        if not errors and verify:
+            from scripts.curious_verify import verify_script
+
+            try:
+                check = verify_script(source, data, model=model, call=call)
+            except Exception as exc:
+                meta["attempts"] = attempt
+                return {
+                    "status": "error",
+                    "error": f"verifier: {type(exc).__name__}: {exc}",
+                    "meta": meta,
+                }
+            for key, value in check["usage"].items():
+                usage[key] = usage.get(key, 0) + value
+            errors = check["issues"]
         if not errors:
             return {
                 "status": "ok",
@@ -431,7 +501,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--source-name", default="news reports")
     parser.add_argument("--title", default="")
     parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--max-attempts", type=int, default=2)
+    parser.add_argument("--max-attempts", type=int, default=3)
+    parser.add_argument("--no-verify", action="store_true", help="Skip the second-pass fact check (cheaper, less safe)")
     parser.add_argument("--json", action="store_true", help="Print full result JSON to stdout")
     parser.add_argument("--out", type=Path, help="Also write full result JSON to this file")
     parser.add_argument("--dry-run", action="store_true", help="Build the request, make no API call")
@@ -464,7 +535,12 @@ def main(argv: list[str] | None = None) -> int:
               f"source_chars={len(source.text)} prompt_chars={sizes}", file=sys.stderr)
         return 0
 
-    result = generate(source, model=args.model, max_attempts=args.max_attempts)
+    result = generate(
+        source,
+        model=args.model,
+        max_attempts=args.max_attempts,
+        verify=not args.no_verify,
+    )
     print_summary(result)
     payload = json.dumps(result, ensure_ascii=False, indent=2)
     if args.out:

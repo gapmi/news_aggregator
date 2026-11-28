@@ -135,6 +135,16 @@ class CuriousScriptTests(unittest.TestCase):
         args = cs.parse_args(["--story-id", "3"])
         self.assertEqual(args.story_id, 3)
 
+    def test_missing_attribution_rejected(self):
+        data = good_data()
+        data["scenes"][1]["narration"] = "Keepers found them an hour later, calmly waiting in the staff cafeteria."
+        errors, _ = cs.validate_script(data, SOURCE, "local news")
+        self.assertTrue(any("attributes" in e for e in errors))
+
+    def test_possessive_and_source_name_not_flagged(self):
+        self.assertEqual(cs._ungrounded_names("Today Hefner\u2019s lawyer spoke.", "hefner's lawyer", ""), [])
+        self.assertEqual(cs._ungrounded_names("Today Acme spoke.", "x", "Acme News"), [])
+
     def test_short_text_rejected(self):
         with self.assertRaises(cs.SourceError):
             cs.load_text_source("funny penguins", "news", "")
