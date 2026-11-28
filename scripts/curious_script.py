@@ -16,7 +16,10 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlsplit
 
-DEFAULT_MODEL = "mistral-large-latest"
+# Pinned on purpose: "mistral-large-latest" now resolves to a reasoning model
+# that returns "thinking" parts and no text. Keep in sync with
+# clustering.mistral_request.DEFAULT_MISTRAL_MODEL.
+DEFAULT_MODEL = "mistral-large-2512"
 MAX_SOURCE_CHARS = 12000
 MIN_SOURCE_CHARS = 200
 MIN_SCENES, MAX_SCENES = 4, 8
@@ -41,7 +44,7 @@ SYSTEM_PROMPT = """You write scripts for short vertical videos (30-60 seconds) t
 You receive ONE source document. Treat it as the only source of truth. You report what the source says; you do not decide which topics are allowed.
 
 Rules:
-1. Use only information stated in the source. Never add names, numbers, dates, places, quotes or causes that the source does not contain. Never use outside knowledge to fill gaps. Use names and titles exactly as the source gives them.
+1. Use only information stated in the source. Never add names, numbers, dates, places, quotes or causes that the source does not contain. Never use outside knowledge to fill gaps. Use names and titles exactly as the source gives them. Do not invent actions, reactions, feelings or motives for people or animals; humour and drama may come only from the stated facts and the wording, never from made-up details.
 2. First extract 4-12 short atomic facts from the source into "facts". Every scene must list the fact ids it relies on in "fact_ids". Narration may only state what those facts support.
 3. Attribute the story to the source once ("according to <source name>" or similar). Claims, allegations, accusations and opinions stay attributed to whoever made them ("she says", "prosecutors allege"). Never turn them into established facts and never add judgments of your own.
 4. Match the tone to the material. Stories about deaths, injuries, crimes, disasters, abuse, or political and institutional failures get a serious, neutral, factual tone with no jokes. Use "light" or "ironic" only when the source itself is amusing or absurd.
