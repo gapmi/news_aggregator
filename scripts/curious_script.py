@@ -25,7 +25,7 @@ MIN_SOURCE_CHARS = 200
 MIN_SCENES, MAX_SCENES = 4, 8
 MIN_SCENE_SECONDS, MAX_SCENE_SECONDS = 4, 15
 MIN_FACTS, MAX_FACTS = 4, 20
-MIN_TOTAL_WORDS, MAX_TOTAL_WORDS = 70, 160
+MIN_TOTAL_WORDS, MAX_TOTAL_WORDS = 70, 180
 WORDS_PER_SECOND = 2.5
 TONES = {"light", "ironic", "neutral", "serious"}
 VISUAL_SUFFIX = (
@@ -51,7 +51,7 @@ Rules:
 5. Do not soften, omit or euphemise important facts that the source states, including causes, decisions, responsibility and consequences.
 6. If the source is too thin to support at least 4 facts, set "sufficient_source" to false and explain in "insufficient_reason". Never refuse for any other reason.
 7. Write plain spoken English in short sentences. No emoji, no hashtags, no URLs, no stage directions. Write numbers as digits.
-8. Structure: hook (scene 1), context, development, ending. For serious stories the ending states the outcome or consequences. Total narration 70-160 words.
+8. Structure: hook (scene 1), context, development, ending. For serious stories the ending states the outcome or consequences. Total narration 70-180 words; aim for about 120-150 words.
 9. Each scene is 4-15 seconds of narration (about 2.5 words per second).
 10. "visual_prompt" describes a neutral, realistic illustration of the scene without recognisable real people, text or logos.
 

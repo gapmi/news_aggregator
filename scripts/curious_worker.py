@@ -129,7 +129,11 @@ def run_script_step(conn, job: dict[str, Any]) -> None:
         json.dumps(result, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
 
     if result.get("status") != "ok" or not isinstance(result.get("script"), dict):
-        detail = result.get("error") or result.get("status")
+        detail = (
+            result.get("error")
+            or "; ".join(str(item) for item in (result.get("errors") or []))
+            or result.get("status")
+        )
         fail_job(conn, job_id, f"script generation {result.get('status')}: {detail}")
         return
 
