@@ -135,6 +135,24 @@ def load_video_metadata(
     }
 
 
+def metadata_from_pipeline_meta(meta: dict[str, Any]) -> dict[str, str] | None:
+    if meta.get("content_kind") != "curious":
+        return None
+
+    title = str(meta.get("video_title") or "").strip()
+    description = str(meta.get("video_description") or "").strip()
+
+    if not title or not description:
+        raise RuntimeError(
+            "Curious pipeline record has no video_title or video_description"
+        )
+
+    return {
+        "title": title[:100],
+        "description": description[:5000],
+    }
+
+
 def latest_video_pipeline_run(
     conn,
     *,
@@ -558,7 +576,9 @@ def main() -> int:
             )
 
 
-        metadata = load_video_metadata(
+        metadata = metadata_from_pipeline_meta(
+            pipeline_meta
+        ) or load_video_metadata(
             conn,
             run_id=args.run_id,
         )
