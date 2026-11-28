@@ -80,6 +80,17 @@ MATERIAL_ALERT_PATTERNS = (
     r"загиб\w*|поранен\w*|руйнуван\w*)\b",
 )
 
+CULTURE_TRIVIA_PATTERNS = (
+    r"(?i)\bquiz(?:zes)?\b",
+    r"(?i)\btrivia\b",
+    r"(?i)\btest\s+your\s+knowledge\b",
+    r"(?i)\bвикторин\w*",
+    r"(?i)\bтест\s+по\s+(?:кино|фильм\w*|сериал\w*|музык\w*|литератур\w*|истори\w*|географ\w*)",
+)
+
+RECENT_ISSUES_COOLDOWN = int(os.getenv("VIDEO_TOPIC_COOLDOWN_ISSUES", "2"))
+REPEAT_TITLE_JACCARD = 0.6
+
 AGGREGATOR_SOURCE_PREFIXES = (
     "google news",
     "glglobal news",
@@ -157,6 +168,8 @@ def _editorial_exclusion_reason(
         return "routine_weather_forecast"
     if _matches_any(topic_text, GAMBLING_PROMO_PATTERNS):
         return "gambling_promotion"
+    if _matches_any(topic_text, CULTURE_TRIVIA_PATTERNS):
+        return "culture_trivia"
     articles = [
         article
         for article in item.get("evidence_articles") or []
@@ -172,6 +185,18 @@ def _editorial_exclusion_reason(
         _normalize_whitespace(article["title"])
         for article in articles
     ]
+
+    def _plain(value: Any) -> str:
+        return re.sub(r"\W+", " ", str(value or "").casefold()).strip()
+
+    source_keys = {
+        _plain(article.get("source_name"))
+        for article in item.get("evidence_articles") or []
+        if isinstance(article, dict)
+    }
+    source_keys.discard("")
+    if _plain(item.get("public_topic_title")) in source_keys:
+        return "source_name_as_topic"
 
     evidence_text = " ".join(
         " ".join(
@@ -799,10 +824,84 @@ def _build_transitions(
     return transitions
 
 
+def _topic_tokens(value: Any) -> set[str]:
+    return {
+        word
+        for word in re.findall(r"\w+", str(value or "").casefold())
+        if len(word) > 2
+    }
+
+
+def _article_keys(topic: dict[str, Any]) -> tuple[set[str], set[str]]:
+    ids: set[str] = set()
+    titles: set[str] = set()
+    for article in topic.get("evidence_articles") or []:
+        if not isinstance(article, dict):
+            continue
+        for key in ("article_id", "id"):
+            if article.get(key) is not None:
+                ids.add(str(article[key]))
+        words = re.findall(r"\w+", str(article.get("title") or "").casefold())
+        if words:
+            titles.add(" ".join(words))
+    return ids, titles
+
+
+def _is_recent_repeat(
+    item: dict[str, Any],
+    recent_topics: list[dict[str, Any]],
+) -> bool:
+    if not recent_topics:
+        return False
+    ids, titles = _article_keys(item)
+    tokens = _topic_tokens(item.get("public_topic_title"))
+    for old in recent_topics:
+        old_ids, old_titles = _article_keys(old)
+        if ids & old_ids or titles & old_titles:
+            return True
+        old_tokens = _topic_tokens(old.get("public_topic_title"))
+        if tokens and old_tokens:
+            overlap = len(tokens & old_tokens) / len(tokens | old_tokens)
+            if overlap >= REPEAT_TITLE_JACCARD:
+                return True
+    return False
+
+
+def _load_recent_issue_topics(
+    conn,
+    child_run_id: int,
+    issues: int = RECENT_ISSUES_COOLDOWN,
+) -> list[dict[str, Any]]:
+    if issues < 1:
+        return []
+    with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+        cur.execute(
+            """
+            SELECT run_id, input_payload
+            FROM mistral_video_scripts
+            WHERE run_id < %s
+              AND status = 'success'
+              AND input_payload IS NOT NULL
+            ORDER BY run_id DESC
+            LIMIT %s
+            """,
+            (child_run_id, issues),
+        )
+        rows = cur.fetchall()
+    topics: list[dict[str, Any]] = []
+    for row in rows:
+        payload = row["input_payload"] or {}
+        for topic in payload.get("editorial_topics") or []:
+            if isinstance(topic, dict):
+                topics.append(topic)
+    return topics
+
+
 def _select_editorial_topics(
     *,
     transitions: list[dict[str, Any]],
     max_topics: int,
+    recent_topics: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     max_topics = min(max_topics, MAX_TOPICS_CEILING)
 
@@ -821,6 +920,8 @@ def _select_editorial_topics(
 
     def is_eligible(item: dict[str, Any]) -> bool:
         if _is_excluded_editorial_topic(item):
+            return False
+        if _is_recent_repeat(item, recent_topics or []):
             return False
         if evidence_count(item) < MIN_EDITORIAL_EVIDENCE_ARTICLES:
             return False
@@ -1087,6 +1188,7 @@ def build_mistral_video_payload(
     editorial_topics = _select_editorial_topics(
         transitions=transitions,
         max_topics=max_topics,
+        recent_topics=_load_recent_issue_topics(conn, child_run_id),
     )
 
     video_requirements["target_duration_seconds"] = max(
