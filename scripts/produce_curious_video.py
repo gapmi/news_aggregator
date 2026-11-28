@@ -28,6 +28,7 @@ from scripts.run_video_pipeline import (
     try_acquire_lock,
     validate_final_video,
 )
+from scripts.curious_images import apply_curated_images, is_latin_text
 from scripts.video_date import format_issue_date
 from scripts.video_profiles import get_video_profile
 
@@ -167,6 +168,9 @@ def load_story_articles(conn, story_id: int) -> list[dict[str, Any]]:
     for article_id in ids:
         row = rows.get(article_id)
         if row is None:
+            continue
+        if not is_latin_text(first_value(row, "title", "article_title")):
+            log.info("Skipping non-Latin article %s", article_id)
             continue
         url = first_value(row, "url", "link", "article_url")
         if not url:
@@ -393,6 +397,20 @@ def main() -> int:
         asset_env["ASSETS_INPUT_CSV"] = str(candidates_path)
         asset_env["ASSETS_OUTPUT_DIR"] = str(source_assets_dir)
         run_command([sys.executable, "-m", "clustering.collect_cluster_assets"], env=asset_env)
+
+        image_files = [str(name).strip() for name in (script.get("image_files") or []) if str(name).strip()]
+        if image_files:
+            credits = apply_curated_images(
+                assets_manifest_path=assets_manifest_path,
+                audio_manifest_path=audio_manifest_path,
+                commons_dir=source_assets_dir / "commons",
+                titles=image_files,
+                use_article_images=bool(script.get("article_images", True)),
+            )
+            if credits:
+                description = (description + "\n\n" + credits)[:5000]
+                update_pipeline_meta(conn, pipeline_run_id=pipeline_run_id,
+                                     patch={"video_description": description})
 
         update_pipeline_meta(conn, pipeline_run_id=pipeline_run_id, patch={"stage": "render_manifest"})
         run_command([

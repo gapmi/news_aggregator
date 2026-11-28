@@ -36,6 +36,10 @@ def cmd_create(args: argparse.Namespace) -> int:
     if args.title:
         script["title"] = args.title.strip()
     script["title"] = str(script["title"]).strip()[:100]
+    if args.image_file:
+        script["image_files"] = [name.strip() for name in args.image_file if name.strip()]
+    if args.no_article_images:
+        script["article_images"] = False
     validate_script_shape(script)
 
     conn = get_conn()
@@ -90,6 +94,9 @@ def main() -> int:
     create.add_argument("--story-id", type=int, required=True)
     create.add_argument("--script-file", required=True)
     create.add_argument("--title", default=None)
+    create.add_argument("--image-file", action="append", default=[],
+                        help="Wikimedia Commons file title; repeat for several files")
+    create.add_argument("--no-article-images", action="store_true")
     create.set_defaults(func=cmd_create)
 
     listing = sub.add_parser("list")
