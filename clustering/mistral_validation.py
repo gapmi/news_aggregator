@@ -698,7 +698,9 @@ def validate_mistral_video_script(
                         outlets.append(label)
                 errors.append(
                     f"{prefix} must name the publisher of its story. "
-                    f"Name one of these outlets: {', '.join(outlets)}"
+                    f"Name one of these outlets: {', '.join(outlets)}. "
+                    "Write it as '<Outlet> reports that <actor> said ...': "
+                    "the outlet is the source, the actor stays the speaker"
                 )
 
             unsupported_claims = _unsupported_legal_claims(

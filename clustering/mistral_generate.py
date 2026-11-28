@@ -378,6 +378,14 @@ def main() -> int:
                 repair_result = call_mistral(repair_request)
                 _print_response(repair_result)
 
+                from clustering.mistral_restore import (
+                    restore_untouched_scenes_result,
+                )
+
+                repair_result = restore_untouched_scenes_result(
+                    repair_result, result.content, initial_exc.errors,
+                )
+
                 script = parse_and_save_script(
                     conn=conn,
                     run_id=args.run_id,
