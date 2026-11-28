@@ -107,6 +107,7 @@ WORLD_POWER_PATTERNS = (
     r"(?i)\b(?:china|rusia|ir[aá]n|israel|ucrania|otan|uni[oó]n\s+europea)\b",
 )
 
+MIN_TOPICS_BEFORE_FILLER = int(os.getenv("VIDEO_MIN_TOPICS_BEFORE_FILLER", "5"))
 RECENT_ISSUES_COOLDOWN = int(os.getenv("VIDEO_TOPIC_COOLDOWN_ISSUES", "2"))
 REPEAT_TITLE_JACCARD = 0.6
 
@@ -997,6 +998,12 @@ def _select_editorial_topics(
 
     for item in candidates:
         if len(selected) >= max_topics:
+            break
+
+        if (
+            relevance_tier(item) == 0
+            and len(selected) >= MIN_TOPICS_BEFORE_FILLER
+        ):
             break
 
         reference = item["topic_reference"]

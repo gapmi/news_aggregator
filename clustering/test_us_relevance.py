@@ -69,6 +69,18 @@ class RelevanceTest(unittest.TestCase):
         regional = item("Weekly market opens", "continuation", arts("Weekly market opens", "Market day"))
         self.assertEqual(pick([regional, mfa]), "МИД: китайский опыт госуправления интересен Беларуси")
 
+    def test_filler_floor(self):
+        strong = [
+            item(f"Senate vote number {n}", "new", arts(f"Senate vote {n}", f"Congress vote {n}"))
+            for n in range(3)
+        ]
+        weak = [
+            item(f"Local fair number {n}", "new", arts(f"Local fair {n}", f"Fair news {n}"))
+            for n in range(4)
+        ]
+        chosen = mp._select_editorial_topics(transitions=strong + weak, max_topics=8)
+        self.assertEqual(len(chosen), 5)
+
     def test_scoreboard_excluded(self):
         score = item(
             "Jamaica vs. Costa Rica (27 de Nov., 2026) Estadísticas del equipo",
