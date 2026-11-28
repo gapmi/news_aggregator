@@ -353,6 +353,24 @@ def _source_aliases(source_name: str) -> set[str]:
     }
 
 
+_CYRILLIC_TO_LATIN = {
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e",
+    "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m",
+    "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
+    "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch",
+    "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
+    "і": "i", "ї": "yi", "є": "ye", "ґ": "g",
+}
+
+
+def _transliterate_cyrillic(value: str) -> str:
+    if not any("\u0400" <= char <= "\u04ff" for char in value):
+        return value
+    return "".join(
+        _CYRILLIC_TO_LATIN.get(char, char) for char in value.casefold()
+    )
+
+
 def _allowed_source_names(
     input_payload: dict[str, Any],
 ) -> set[str]:
@@ -373,6 +391,9 @@ def _allowed_source_names(
             for candidate in [article.get("source_name"), *aliases]:
                 if isinstance(candidate, str) and candidate.strip():
                     sources.update(_source_aliases(candidate))
+                    latin = _transliterate_cyrillic(candidate)
+                    if latin != candidate:
+                        sources.update(_source_aliases(latin))
 
     return sources
 
@@ -627,10 +648,9 @@ def validate_mistral_video_script(
             })
 
             if not _source_names_mentioned(scene.narration, sources):
-                    logger.warning(
-                    "%s does not mention an allowed source for its topic; "
-                    "manual source review required",
-                    prefix,
+                errors.append(
+                    f"{prefix} must name the publisher of its story "
+                    "(one of the outlets in that topic's evidence_articles)"
                 )
 
         format_matches = _find_pattern_matches(
