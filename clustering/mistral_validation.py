@@ -371,6 +371,45 @@ def _transliterate_cyrillic(value: str) -> str:
     )
 
 
+_LEGAL_CLAIM_GROUPS = (
+    (
+        ("sentenced", "convicted", "life in prison", "found guilty"),
+        ("sentenc", "convict", "guilty", "приговор", "осужд",
+         "пожизнен", "виновн"),
+    ),
+    (
+        ("arrested", "detained", "taken into custody"),
+        ("arrest", "detain", "custody", "задерж", "арест"),
+    ),
+    (
+        ("charged", "indicted"),
+        ("charge", "indict", "обвин"),
+    ),
+)
+
+
+def _unsupported_legal_claims(
+    narration: str,
+    topic: dict[str, Any],
+) -> list[str]:
+    evidence_text = " ".join(
+        f"{article.get('title') or ''} {article.get('summary_text') or ''}"
+        for article in topic.get("evidence_articles") or []
+        if isinstance(article, dict)
+    ).casefold()
+    narration_text = narration.casefold()
+    unsupported: list[str] = []
+
+    for narration_terms, evidence_stems in _LEGAL_CLAIM_GROUPS:
+        if any(stem in evidence_text for stem in evidence_stems):
+            continue
+        unsupported.extend(
+            term for term in narration_terms if term in narration_text
+        )
+
+    return unsupported
+
+
 def _allowed_source_names(
     input_payload: dict[str, Any],
 ) -> set[str]:
@@ -651,6 +690,16 @@ def validate_mistral_video_script(
                 errors.append(
                     f"{prefix} must name the publisher of its story "
                     "(one of the outlets in that topic's evidence_articles)"
+                )
+
+            unsupported_claims = _unsupported_legal_claims(
+                scene.narration, topic,
+            )
+            if unsupported_claims:
+                errors.append(
+                    f"{prefix} states legal facts not present in its "
+                    f"evidence: {unsupported_claims}. Use only what the "
+                    "headline or summary says"
                 )
 
         format_matches = _find_pattern_matches(

@@ -66,10 +66,19 @@ EVIDENCE AND FACTUAL RULES:
     Every scene must explicitly name at least one publisher supplied in that
     scene's evidence_articles. A government body or event participant is not
     a substitute for the publisher unless it is itself a supplied source.
+    If an evidence article has narration_name, use exactly that spelling for
+    the publisher in narration. Never replace a publisher with phrases such
+    as state media or Russian media.
     A regional suffix after " — " may be omitted from the publisher name.
     Keep each detail attributed to the source that actually supplied it.
 12. Attribute single-source details to that source. Do not claim independent
     corroboration merely because multiple outlets are listed.
+    When an article has no summary, use only what its headline states. Add no
+    court, sentence, arrest, charge, motive, cause, place or number that the
+    headline does not contain. Name places only if they appear in a supplied
+    title or summary. A claim made by a government or military body is that
+    body's claim: write that it says so, with the outlet reporting it, and
+    never present it as the outlet's own finding.
 13. Do not merge distinct events merely because they share an entity or topic.
 14. Do not infer that a source omitted, denied or confirmed something because
     the supplied excerpt does not contain it.
@@ -329,8 +338,17 @@ def _build_llm_input(input_payload: dict[str, Any]) -> dict[str, Any]:
             if summary is not None and not isinstance(summary, str):
                 raise ValueError("summary_text must be a string or null")
 
+            narration_name = {
+                "Белта": "BelTA",
+                "ТАСС": "TASS",
+                "РИА Новости": "RIA Novosti",
+                "Коммерсантъ": "Kommersant",
+                "Известия": "Izvestiya",
+            }.get(source_name.strip())
+
             evidence.append({
                 "source_name": source_name,
+                "narration_name": narration_name,
                 "title": title,
                 "summary_text": summary,
                 "summary_status": article.get("summary_status"),
