@@ -138,6 +138,16 @@ NARRATION AND STORY RULES:
     Write the supported story first, then assign a compatible duration.
 19. Use supplied facts rather than generic language to meet word requirements.
     If context is unavailable, do not manufacture it.
+20. The viewer is American. Open each scene with what matters to that viewer:
+    who is involved, what changed and who is affected. Do not open with
+    procedural details such as signing ceremonies or lists of documents.
+21. For agreements, visits and statements between governments, lead with the
+    relationship the evidence supports: which country or bloc is deepening
+    ties with which other country, and in what area, such as trade,
+    infrastructure, security or government practice. Mention a wider
+    significance, such as a major power's reach into a region, only when the
+    evidence says so or follows plainly from the countries and areas named.
+    Do not add outside background or speculation.
 20. Vary openings and sentence structure across scenes.
     Do not begin every story with a publisher name followed by "reported."
     Do not use the same closing formula for every story.

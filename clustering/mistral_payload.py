@@ -1109,7 +1109,7 @@ def build_mistral_video_payload(
         "platform": "youtube",
         "format": "source-attributed global news bulletin",
         "voice_style": "calm, professional American news narrator",
-        "audience": "international English-speaking audience",
+        "audience": "American English-speaking viewers interested in US and world affairs",
         "aspect_ratio": "16:9",
         "visual_style": "cinematic editorial news documentary",
     }
